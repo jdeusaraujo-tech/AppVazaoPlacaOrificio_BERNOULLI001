@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JDVIRTUAL: Medição de Vazão Placa de Orifício (Princípio de Bernoulli em Tempo Real)</title>
+    <style>
+        :root {
+            --bg-dark: #0f0f1a;
+            --panel-bg: #16213e;
+            --border-color: #2a2a4a;
+            --text: #e0e0e0;
+            --text-secondary: #a0a0c0;
+            --accent: #00b4d8;
+            --accent2: #e9c46a;
+            --danger: #e63946;
+            --success: #2a9d8f;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a2e;
+            color: var(--text);
+        }
+
+        #container {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #view3d {
+            flex: 1;
+            position: relative;
+            background: #0f0f1a;
+            border-right: 2px solid var(--border-color);
+        }
+
+        #panel {
+            width: 420px;
+            background: var(--panel-bg);
+            display: flex;
+            flex-direction: column;
+            box-shadow: -5px 0 20px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+            overflow-y: auto;
+        }
+
+        #diagram-section {
+            padding: 12px 15px;
+            background: #1a1a35;
+            border-bottom: 2px solid var(--border-color);
+            text-align: center;
+        }
+        #diagram-section h3 {
+            margin: 0 0 8px 0;
+            font-size: 13px;
+            color: var(--text-secondary);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        #diagram-svg {
+            width: 100%;
+            max-width: 380px;
+            height: auto;
+            background: #0f0f1a;
+            border-radius: 10px;
+            padding: 8px;
+            box-sizing: border-box;
+        }
+
+        #chart-container {
+            flex: 1;
+            padding: 12px 15px;
+            background: #1a1a35;
+            border-bottom: 2px solid var(--border-color);
+            min-height: 200px;
+        }
+        canvas#trendChart {
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        #controls {
+            padding: 15px 20px;
+            background: var(--panel-bg);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            border-top: 2px solid var(--border-color);
+        }
+        .mode-buttons {
+            display: flex;
+            gap: 8px;
+        }
+        button {
+            flex: 1;
+            padding: 11px 8px;
+            font-size: 14px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        #btnAuto {
+            background: #0f3460;
+            color: var(--text);
+        }
+        #btnAuto.active {
+            background: var(--accent);
+            color: #000;
+            box-shadow: 0 0 18px rgba(0, 180, 216, 0.6);
+        }
+        #btnManual {
+            background: #0f3460;
+            color: var(--text);
+        }
+        #btnManual.active {
+            background: var(--accent2);
+            color: #000;
+            box-shadow: 0 0 18px rgba(233, 196, 106, 0.6);
+        }
+        #btnReset {
+            background: var(--danger);
+            color: white;
+            flex: 0.4;
+            font-size: 13px;
+        }
+        #btnReset:hover {
+            background: #ff4d5a;
+            box-shadow: 0 0 18px rgba(230, 57, 70, 0.6);
+        }
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .slider-group label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+        }
+        input[type=range] {
+            width: 100%;
+            accent-color: var(--accent);
+        }
+        .value-display {
+            font-weight: bold;
+            color: var(--accent);
+        }
+        #status {
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-secondary);
+            padding: 6px;
+            background: #0f0f1a;
+            border-radius: 6px;
+        }
+        .readings {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .reading-item {
+            background: #0f0f1a;
+            padding: 8px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .reading-label {
+            font-size: 10px;
+            color: #8888aa;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .reading-value {
+            font-size: 19px;
+            font-weight: bold;
+            color: var(--accent);
+        }
+
+        .setpoint-group {
+            background: #0f1a2b;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .setpoint-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .setpoint-header span {
+            font-size: 12px;
+            color: var(--text-secondary);
+            letter-spacing: 0.5px;
+        }
+        .setpoint-header .c-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--success);
+        }
+        #cSlider {
+            accent-color: var(--success);
+        }
+
+        #flow-indicator {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 12px 16px;
+            border-radius: 10px;
+            backdrop-filter: blur(6px);
+            pointer-events: none;
+            border: 1px solid rgba(0, 180, 216, 0.3);
+        }
+        #flow-indicator .reading-label {
+            font-size: 10px;
+            color: #8888aa;
+            letter-spacing: 1px;
+        }
+        #flow-indicator span {
+            font-size: 26px;
+            font-weight: bold;
+            color: #00ff88;
+        }
+
+        #panel::-webkit-scrollbar {
+            width: 5px;
+        }
+        #panel::-webkit-scrollbar-track {
+            background: #0f0f1a;
+        }
+        #panel::-webkit-scrollbar-thumb {
+            background: #2a2a4a;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="view3d">
+            <div id="flow-indicator">
+                <div class="reading-label">VAZÃO MEDIDA</div>
+                <span id="flowValue">0.00</span> m³/h
+            </div>
+        </div>
+
+        <div id="panel">
+            <div id="diagram-section">
+                <h3>📐 Princípio da Placa de Orifício (Bernoulli)</h3>
+                <svg id="diagram-svg" viewBox="0 0 380 200" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="pipeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#8899aa"/>
+                            <stop offset="50%" stop-color="#667788"/>
+                            <stop offset="100%" stop-color="#8899aa"/>
+                        </linearGradient>
+                        <linearGradient id="orificeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#cc8844"/>
+                            <stop offset="100%" stop-color="#aa6633"/>
+                        </linearGradient>
+                        <filter id="glow">
+                            <feGaussianBlur stdDeviation="1.5" result="blur"/>
+                            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                        </filter>
+                        <marker id="arrowBlue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                            <path d="M0,0 L8,4 L0,8 Z" fill="#00b4d8"/>
+                        </marker>
+                    </defs>
+                    <rect x="0" y="0" width="380" height="200" rx="8" fill="#0f0f1a" opacity="0.5"/>
+                    <rect x="20" y="65" width="340" height="30" rx="6" fill="url(#pipeGrad)" stroke="#556677" stroke-width="1.5"/>
+                    <line x1="20" y1="80" x2="360" y2="80" stroke="#99aabb" stroke-width="0.5" stroke-dasharray="4,4"/>
+                    <rect x="155" y="55" width="10" height="50" rx="3" fill="#667788" stroke="#556677" stroke-width="1"/>
+                    <rect x="215" y="55" width="10" height="50" rx="3" fill="#667788" stroke="#556677" stroke-width="1"/>
+                    <rect x="165" y="52" width="50" height="56" rx="4" fill="url(#orificeGrad)" stroke="#996644" stroke-width="1.5"/>
+                    <ellipse cx="190" cy="80" rx="14" ry="18" fill="#111111" stroke="#333333" stroke-width="1"/>
+                    <ellipse cx="190" cy="80" rx="10" ry="13" fill="#000000"/>
+                    <circle cx="130" cy="50" r="6" fill="#2a9d8f" stroke="#fff" stroke-width="1.5" filter="url(#glow)"/>
+                    <text x="130" y="38" text-anchor="middle" font-size="9" fill="#2a9d8f" font-weight="bold">P₁</text>
+                    <circle cx="250" cy="50" r="6" fill="#e76f51" stroke="#fff" stroke-width="1.5" filter="url(#glow)"/>
+                    <text x="250" y="38" text-anchor="middle" font-size="9" fill="#e76f51" font-weight="bold">P₂</text>
+                    <line x1="130" y1="50" x2="130" y2="18" stroke="#2a9d8f" stroke-width="2" stroke-dasharray="3,2"/>
+                    <line x1="250" y1="50" x2="250" y2="18" stroke="#e76f51" stroke-width="2" stroke-dasharray="3,2"/>
+                    <rect x="140" y="6" width="100" height="28" rx="5" fill="#336699" stroke="#224466" stroke-width="1.5"/>
+                    <text x="190" y="22" text-anchor="middle" font-size="8" fill="#fff" font-weight="bold">TRANSMISSOR DP</text>
+                    <rect x="155" y="10" width="70" height="6" rx="2" fill="#00ff88" opacity="0.7"/>
+                    <text x="190" y="15" text-anchor="middle" font-size="5" fill="#000" font-weight="bold">ΔP = P₁ − P₂</text>
+                    <line x1="130" y1="18" x2="155" y2="15" stroke="#2a9d8f" stroke-width="1.5"/>
+                    <line x1="250" y1="18" x2="225" y2="15" stroke="#e76f51" stroke-width="1.5"/>
+                    <line x1="40" y1="105" x2="140" y2="105" stroke="#00b4d8" stroke-width="2.5" marker-end="url(#arrowBlue)"/>
+                    <text x="90" y="120" text-anchor="middle" font-size="9" fill="#00b4d8">FLUXO →</text>
+                    <polyline points="60,155 130,150 165,140 190,125 215,140 250,150 320,155"
+                    fill="none" stroke="#e9c46a" stroke-width="2" filter="url(#glow)"/>
+                    <circle cx="130" cy="150" r="3" fill="#2a9d8f"/>
+                    <circle cx="250" cy="150" r="3" fill="#e76f51"/>
+                    <text x="130" y="168" text-anchor="middle" font-size="8" fill="#2a9d8f">P₁ (alta)</text>
+                    <text x="250" y="168" text-anchor="middle" font-size="8" fill="#e76f51">P₂ (baixa)</text>
+                    <text x="190" y="140" text-anchor="middle" font-size="8" fill="#e9c46a">↓ ΔP</text>
+                    <rect x="280" y="150" width="90" height="42" rx="6" fill="#0f0f1a" stroke="#2a2a4a" stroke-width="1"/>
+                    <text x="325" y="166" text-anchor="middle" font-size="9" fill="#e9c46a" font-weight="bold">Q = C √ΔP</text>
+                    <text x="325" y="180" text-anchor="middle" font-size="7" fill="#8888aa">Q = vazão</text>
+                    <text x="325" y="190" text-anchor="middle" font-size="7" fill="#8888aa">C = constante</text>
+                </svg>
+            </div>
+
+            <div id="chart-container">
+                <canvas id="trendChart"></canvas>
+            </div>
+
+            <div id="controls">
+                <div class="readings">
+                    <div class="reading-item">
+                        <div class="reading-label">ΔP (kPa)</div>
+                        <div class="reading-value" id="dpValue">0.00</div>
+                    </div>
+                    <div class="reading-item">
+                        <div class="reading-label">P1 (bar)</div>
+                        <div class="reading-value" id="p1Value">10.0</div>
+                    </div>
+                    <div class="reading-item">
+                        <div class="reading-label">P2 (bar)</div>
+                        <div class="reading-value" id="p2Value">10.0</div>
+                    </div>
+                    <div class="reading-item">
+                        <div class="reading-label">Temp (°C)</div>
+                        <div class="reading-value" id="tempValue">25.0</div>
+                    </div>
+                </div>
+
+                <div class="setpoint-group">
+                    <div class="setpoint-header">
+                        <span>⚙️ CONSTANTE C (Medição)</span>
+                        <span class="c-value" id="cDisplay">15.8</span>
+                    </div>
+                    <input type="range" id="cSlider" min="5.0" max="30.0" value="15.8" step="0.1">
+                    <div style="display: flex; justify-content: space-between; font-size: 10px; color: #8888aa;">
+                        <span>5.0</span><span>Erro de medição ↑</span><span>30.0</span>
+                    </div>
+                </div>
+
+                <div class="mode-buttons">
+                    <button id="btnAuto" class="active">AUTOMÁTICO</button>
+                    <button id="btnManual">MANUAL</button>
+                    <button id="btnReset">↺ RESET</button>
+                </div>
+                <div class="slider-group" id="manualSlider" style="display: none;">
+                    <label>Setpoint Vazão <span id="manualFlowDisplay" class="value-display">50.0</span> m³/h</label>
+                    <input type="range" id="flowSlider" min="0" max="100" value="50" step="0.1">
+                </div>
+                <div id="status">Modo: <strong>AUTOMÁTICO</strong> | PID ativo | C real: 15.8</div>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.157.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.157.0/examples/jsm/"
+            }
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ============ CONTROLADOR PID OCULTO ============
+        class PIDController {
+            constructor(kp, ki, kd, dt, maxOut = 1.0, minOut = 0.0) {
+                this.kp = kp;
+                this.ki = ki;
+                this.kd = kd;
+                this.dt = dt;
+                this.maxOut = maxOut;
+                this.minOut = minOut;
+                this.integral = 0;
+                this.previousError = 0;
+                this.output = 0;
+            }
+
+            update(setpoint, measurement) {
+                const error = setpoint - measurement;
+                this.integral += error * this.dt;
+                if (this.integral > this.maxOut) this.integral = this.maxOut;
+                if (this.integral < this.minOut) this.integral = this.minOut;
+                const derivative = (error - this.previousError) / this.dt;
+                this.output = this.kp * error + this.ki * this.integral + this.kd * derivative;
+                if (this.output > this.maxOut) this.output = this.maxOut;
+                if (this.output < this.minOut) this.output = this.minOut;
+                this.previousError = error;
+                return this.output;
+            }
+
+            reset() {
+                this.integral = 0;
+                this.previousError = 0;
+                this.output = 0;
+            }
+        }
+
+        // ============ SIMULAÇÃO ============
+        const C_TRUE = 15.8;
+        const simParams = {
+            mode: 'auto',
+            flowSetpoint: 50.0,
+            flowActualReal: 50.0,
+            flowMeasured: 50.0,
+            dp: 0,
+            p1: 10.0,
+            p2: 10.0,
+            temperature: 25.0,
+            time: 0,
+            C_user: 15.8,
+            maxFlow: 100,
+            valvePosition: 0.5,
+            processTau: 1.2,
+        };
+
+        const pid = new PIDController(0.85, 0.25, 0.06, 0.05, 1.0, 0.0);
+
+        function calculateDP(flowReal) {
+            if (C_TRUE <= 0) return 0;
+            return Math.pow(flowReal / C_TRUE, 2);
+        }
+
+        function updateSimulation(deltaTime) {
+            simParams.time += deltaTime;
+
+            if (simParams.mode === 'auto') {
+                const t = simParams.time;
+                const base = 50 + 30 * Math.sin(t * 0.3) + 15 * Math.sin(t * 0.7 + 1.2) + 5 * Math.sin(t * 1.9);
+                const noise = (Math.random() - 0.5) * 4;
+                simParams.flowSetpoint = Math.max(0, Math.min(simParams.maxFlow, base + noise));
+            }
+
+            simParams.flowMeasured = simParams.flowActualReal * (simParams.C_user / C_TRUE);
+
+            const controlSignal = pid.update(simParams.flowSetpoint, simParams.flowMeasured);
+            simParams.valvePosition = controlSignal;
+
+            const targetFlow = simParams.maxFlow * simParams.valvePosition;
+            const alpha = deltaTime / simParams.processTau;
+            simParams.flowActualReal += alpha * (targetFlow - simParams.flowActualReal);
+            if (simParams.flowActualReal < 0) simParams.flowActualReal = 0;
+            if (simParams.flowActualReal > simParams.maxFlow) simParams.flowActualReal = simParams.maxFlow;
+
+            simParams.dp = calculateDP(simParams.flowActualReal);
+            const dp_bar = simParams.dp / 100;
+            simParams.p2 = simParams.p1 - dp_bar;
+            if (simParams.p2 < 0.5) simParams.p2 = 0.5;
+            simParams.temperature = 25 + (simParams.flowActualReal / simParams.maxFlow) * 8 + (Math.random() - 0.5) * 0.5;
+        }
+
+        // ============ THREE.JS ============
+        const container3D = document.getElementById('view3d');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0f0f1a);
+        scene.fog = new THREE.Fog(0x0f0f1a, 5, 15);
+
+        const camera = new THREE.PerspectiveCamera(45, container3D.clientWidth / container3D.clientHeight, 0.1, 50);
+        camera.position.set(3, 2.5, 4.5);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(container3D.clientWidth, container3D.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container3D.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.target.set(0, 0.3, 0);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 2;
+        controls.maxDistance = 8;
+        controls.maxPolarAngle = Math.PI * 0.7;
+        controls.update();
+
+        const ambientLight = new THREE.AmbientLight(0x404060, 1.5);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 2);
+        dirLight.position.set(5, 8, 5);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 0.5;
+        dirLight.shadow.camera.far = 30;
+        dirLight.shadow.camera.left = -5;
+        dirLight.shadow.camera.right = 5;
+        dirLight.shadow.camera.top = 5;
+        dirLight.shadow.camera.bottom = -5;
+        scene.add(dirLight);
+
+        const pointLight1 = new THREE.PointLight(0x00b4d8, 5, 5);
+        pointLight1.position.set(0, 1.5, 0);
+        scene.add(pointLight1);
+
+        const gridHelper = new THREE.GridHelper(6, 20, 0x2a2a4a, 0x1a1a30);
+        gridHelper.position.y = -1.2;
+        scene.add(gridHelper);
+
+        const pipeGroup = new THREE.Group();
+        scene.add(pipeGroup);
+
+        const pipeMaterial = new THREE.MeshStandardMaterial({ color: 0x8899aa, roughness: 0.4, metalness: 0.7 });
+        const flangeMaterial = new THREE.MeshStandardMaterial({ color: 0x667788, roughness: 0.3, metalness: 0.8 });
+        const orificeMaterial = new THREE.MeshStandardMaterial({ color: 0xcc8844, roughness: 0.2, metalness: 0.9 });
+        const transmitterMaterial = new THREE.MeshStandardMaterial({ color: 0x336699, roughness: 0.3, metalness: 0.6 });
+        const impulseMaterial = new THREE.MeshStandardMaterial({ color: 0x99aacc, roughness: 0.5, metalness: 0.7 });
+
+        const pipeLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.2, 32), pipeMaterial);
+        pipeLeft.rotation.z = Math.PI / 2;
+        pipeLeft.position.set(-1.1, 0, 0);
+        pipeLeft.castShadow = true;
+        pipeLeft.receiveShadow = true;
+        pipeGroup.add(pipeLeft);
+
+        const pipeRight = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.2, 32), pipeMaterial);
+        pipeRight.rotation.z = Math.PI / 2;
+        pipeRight.position.set(1.1, 0, 0);
+        pipeRight.castShadow = true;
+        pipeRight.receiveShadow = true;
+        pipeGroup.add(pipeRight);
+
+        function createFlange(x) {
+            const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.1, 32), flangeMaterial);
+            flange.rotation.z = Math.PI / 2;
+            flange.position.set(x, 0, 0);
+            flange.castShadow = true;
+            flange.receiveShadow = true;
+            return flange;
+        }
+        pipeGroup.add(createFlange(-0.6));
+        pipeGroup.add(createFlange(-0.45));
+        pipeGroup.add(createFlange(0.45));
+        pipeGroup.add(createFlange(0.6));
+
+        const orificeGroup = new THREE.Group();
+        orificeGroup.position.set(0, 0, 0);
+        pipeGroup.add(orificeGroup);
+
+        const discOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 64), orificeMaterial);
+        discOuter.rotation.z = Math.PI / 2;
+        discOuter.castShadow = true;
+        orificeGroup.add(discOuter);
+
+        const ringInner = new THREE.Mesh(
+            new THREE.TorusGeometry(0.12, 0.06, 16, 32),
+            new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.1, metalness: 0.9 })
+        );
+        ringInner.rotation.y = Math.PI / 2;
+        orificeGroup.add(ringInner);
+
+        const holeDisc = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.1, 0.1, 0.09, 32),
+            new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.1, metalness: 0.5 })
+        );
+        holeDisc.rotation.z = Math.PI / 2;
+        orificeGroup.add(holeDisc);
+
+        const transmitterGroup = new THREE.Group();
+        transmitterGroup.position.set(0, 0.85, 0);
+        pipeGroup.add(transmitterGroup);
+
+        const txBody = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.35, 0.5), transmitterMaterial);
+        txBody.position.y = 0;
+        txBody.castShadow = true;
+        txBody.receiveShadow = true;
+        transmitterGroup.add(txBody);
+
+        const txCover = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.2, 0.2, 0.05, 32),
+            new THREE.MeshStandardMaterial({ color: 0x224466, roughness: 0.3, metalness: 0.7 })
+        );
+        txCover.rotation.x = Math.PI / 2;
+        txCover.position.set(0, 0, 0.28);
+        txCover.castShadow = true;
+        transmitterGroup.add(txCover);
+
+        const txDisplay = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.25, 0.15),
+            new THREE.MeshStandardMaterial({ color: 0x00ff88, emissive: 0x00ff88, emissiveIntensity: 0.5, roughness: 0.2 })
+        );
+        txDisplay.position.set(0, 0.05, 0.26);
+        transmitterGroup.add(txDisplay);
+
+        function createImpulseTube(x) {
+            const group = new THREE.Group();
+            const vert = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 8), impulseMaterial);
+            vert.position.set(0, 0.35, 0);
+            vert.castShadow = true;
+            group.add(vert);
+            const conn = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.08), flangeMaterial);
+            conn.position.set(0, 0.05, 0);
+            conn.castShadow = true;
+            group.add(conn);
+            group.position.set(x, 0.22, 0);
+            return group;
+        }
+        pipeGroup.add(createImpulseTube(-0.15));
+        pipeGroup.add(createImpulseTube(0.15));
+
+        const particlesGroup = new THREE.Group();
+        scene.add(particlesGroup);
+        const particleCount = 80;
+        const particles = [];
+        const particleGeometry = new THREE.SphereGeometry(0.03, 8, 8);
+        const particleMaterial = new THREE.MeshStandardMaterial({
+            color: 0x00b4d8,
+            roughness: 0.2,
+            emissive: 0x003344,
+            emissiveIntensity: 0.6,
+        });
+
+        for (let i = 0; i < particleCount; i++) {
+            const particle = new THREE.Mesh(particleGeometry, particleMaterial.clone());
+            particle.userData = {
+                progress: Math.random(),
+                speed: 0.2 + Math.random() * 0.6,
+                lane: (Math.random() - 0.5) * 0.3,
+                active: true,
+            };
+            particle.castShadow = true;
+            particlesGroup.add(particle);
+            particles.push(particle);
+        }
+
+        function createPressureTap(x) {
+            const ring = new THREE.Mesh(
+                new THREE.TorusGeometry(0.25, 0.03, 16, 32),
+                new THREE.MeshStandardMaterial({ color: 0xffaa00, roughness: 0.2, emissive: 0xff8800, emissiveIntensity: 0.4 })
+            );
+            ring.rotation.y = Math.PI / 2;
+            ring.position.set(x, 0, 0);
+            return ring;
+        }
+        pipeGroup.add(createPressureTap(-0.25));
+        pipeGroup.add(createPressureTap(0.25));
+
+        // ============ CHART.JS ============
+        const ctx = document.getElementById('trendChart').getContext('2d');
+        const maxDataPoints = 60;
+        const chartData = {
+            labels: [],
+            datasets: [
+                { label: 'Vazão medida', borderColor: '#00b4d8', backgroundColor: 'rgba(0,180,216,0.1)', data: [],
+                    tension: 0.3, borderWidth: 2, pointRadius: 0 },
+                { label: 'Vazão real', borderColor: '#00ff88', backgroundColor: 'rgba(0,255,136,0.05)', data: [],
+                    tension: 0.3, borderWidth: 1.5, pointRadius: 0, borderDash: [5, 3], hidden: false },
+                { label: 'ΔP (kPa)', borderColor: '#e9c46a', backgroundColor: 'rgba(233,196,106,0.1)', data: [],
+                    tension: 0.3, borderWidth: 2, pointRadius: 0 },
+                { label: 'P2 (bar)', borderColor: '#e76f51', backgroundColor: 'rgba(231,111,81,0.1)', data: [],
+                    tension: 0.3, borderWidth: 1.5, pointRadius: 0, borderDash: [3, 3] },
+            ],
+        };
+
+        const trendChart = new Chart(ctx, {
+            type: 'line',
+            data: chartData,
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: { duration: 200 },
+                scales: {
+                    x: { display: true, title: { display: true, text: 'Tempo', color: '#a0a0c0' },
+                        ticks: { color: '#a0a0c0', maxTicksLimit: 10, autoSkip: true }, grid: { color: '#2a2a4a' } },
+                    y: { display: true, title: { display: true, text: 'Valor', color: '#a0a0c0' },
+                        ticks: { color: '#a0a0c0' }, grid: { color: '#2a2a4a' }, beginAtZero: true, max: 120 },
+                },
+                plugins: {
+                    legend: { labels: { color: '#e0e0e0', usePointStyle: true, padding: 15, font: { size: 10 } } },
+                },
+                interaction: { intersect: false, mode: 'index' },
+            },
+        });
+
+        // ============ UI ============
+        const btnAuto = document.getElementById('btnAuto');
+        const btnManual = document.getElementById('btnManual');
+        const btnReset = document.getElementById('btnReset');
+        const manualSliderDiv = document.getElementById('manualSlider');
+        const flowSlider = document.getElementById('flowSlider');
+        const manualFlowDisplay = document.getElementById('manualFlowDisplay');
+        const statusDiv = document.getElementById('status');
+        const flowValueSpan = document.getElementById('flowValue');
+        const dpValueSpan = document.getElementById('dpValue');
+        const p1ValueSpan = document.getElementById('p1Value');
+        const p2ValueSpan = document.getElementById('p2Value');
+        const tempValueSpan = document.getElementById('tempValue');
+        const cSlider = document.getElementById('cSlider');
+        const cDisplay = document.getElementById('cDisplay');
+
+        function updateUI() {
+            flowValueSpan.textContent = simParams.flowMeasured.toFixed(2);
+            dpValueSpan.textContent = simParams.dp.toFixed(2);
+            p1ValueSpan.textContent = simParams.p1.toFixed(1);
+            p2ValueSpan.textContent = simParams.p2.toFixed(1);
+            tempValueSpan.textContent = simParams.temperature.toFixed(1);
+            manualFlowDisplay.textContent = simParams.flowSetpoint.toFixed(1);
+            flowSlider.value = simParams.flowSetpoint;
+            cDisplay.textContent = simParams.C_user.toFixed(1);
+            cSlider.value = simParams.C_user;
+
+            if (simParams.mode === 'auto') {
+                btnAuto.classList.add('active');
+                btnManual.classList.remove('active');
+                manualSliderDiv.style.display = 'none';
+                statusDiv.innerHTML = 'Modo: <strong>AUTOMÁTICO</strong> | PID ativo | C real: 15.8';
+            } else {
+                btnManual.classList.add('active');
+                btnAuto.classList.remove('active');
+                manualSliderDiv.style.display = 'flex';
+                statusDiv.innerHTML = 'Modo: <strong>MANUAL</strong> | PID ativo | C real: 15.8';
+            }
+        }
+
+        btnAuto.addEventListener('click', () => { simParams.mode = 'auto';
+            updateUI(); });
+        btnManual.addEventListener('click', () => { simParams.mode = 'manual';
+            simParams.flowSetpoint = simParams.flowMeasured;
+            updateUI(); });
+        flowSlider.addEventListener('input', () => { simParams.flowSetpoint = parseFloat(flowSlider.value);
+            updateUI(); });
+
+        cSlider.addEventListener('input', () => {
+            simParams.C_user = parseFloat(cSlider.value);
+            updateUI();
+        });
+
+        btnReset.addEventListener('click', () => {
+            simParams.mode = 'auto';
+            simParams.time = 0;
+            simParams.flowActualReal = 50;
+            simParams.flowSetpoint = 50;
+            simParams.C_user = 15.8;
+            simParams.dp = calculateDP(50);
+            simParams.p2 = simParams.p1 - simParams.dp / 100;
+            simParams.temperature = 25;
+            simParams.valvePosition = 0.5;
+            pid.reset();
+            chartData.labels = [];
+            chartData.datasets.forEach(ds => ds.data = []);
+            trendChart.update();
+            particles.forEach(p => {
+                p.userData.progress = Math.random();
+                p.userData.speed = 0.2 + Math.random() * 0.6;
+                p.userData.active = true;
+            });
+            updateUI();
+            statusDiv.innerHTML = 'Modo: <strong>AUTOMÁTICO</strong> | PID resetado | C real: 15.8';
+            setTimeout(() => { statusDiv.innerHTML = 'Modo: <strong>AUTOMÁTICO</strong> | PID ativo | C real: 15.8'; },
+                1800);
+        });
+
+        // ============ ANIMAÇÃO ============
+        let lastTime = performance.now();
+        let chartUpdateTimer = 0;
+        const chartUpdateInterval = 0.5;
+        let particleFlowFactor = 0.5;
+
+        function animate(timestamp) {
+            requestAnimationFrame(animate);
+            const deltaTime = Math.min((timestamp - lastTime) / 1000, 0.1);
+            lastTime = timestamp;
+            updateSimulation(deltaTime);
+            particleFlowFactor = simParams.flowActualReal / simParams.maxFlow;
+
+            const pipeStartX = -2.2;
+            const pipeEndX = 2.2;
+            const pipeRadius = 0.18;
+            particles.forEach(particle => {
+                const ud = particle.userData;
+                if (!ud.active) { ud.progress = 0;
+                    ud.speed = 0.2 + Math.random() * 0.6;
+                    ud.lane = (Math.random() - 0.5) * 0.3;
+                    ud.active = true; }
+                ud.progress += ud.speed * particleFlowFactor * deltaTime * 0.8;
+                if (ud.progress >= 1.0) { ud.progress = 0;
+                    ud.speed = 0.2 + Math.random() * 0.6;
+                    ud.lane = (Math.random() - 0.5) * 0.3; }
+                const x = pipeStartX + ud.progress * (pipeEndX - pipeStartX);
+                const y = 0 + ud.lane * 0.6;
+                const z = Math.cos(ud.progress * Math.PI * 6) * pipeRadius * 0.5;
+                particle.position.set(x, y, z);
+                const distToOrifice = Math.abs(x);
+                let scale = 1;
+                if (distToOrifice < 0.3) scale = 0.7 + 0.3 * (distToOrifice / 0.3);
+                particle.scale.setScalar(scale);
+                particle.material.emissiveIntensity = 0.3 + (1 - distToOrifice / 2.5) * 0.7;
+            });
+
+            if (txDisplay.material.emissiveIntensity) {
+                txDisplay.material.emissiveIntensity = 0.3 + Math.sin(simParams.time * 10) * 0.2;
+            }
+            pointLight1.intensity = 3 + particleFlowFactor * 4;
+
+            chartUpdateTimer += deltaTime;
+            if (chartUpdateTimer >= chartUpdateInterval) {
+                chartUpdateTimer = 0;
+                const now = new Date();
+                const timeLabel = now.toLocaleTimeString('pt-BR', { hour12: false, hour: '2-digit', minute: '2-digit',
+                    second: '2-digit' });
+                chartData.labels.push(timeLabel);
+                chartData.datasets[0].data.push(simParams.flowMeasured);
+                chartData.datasets[1].data.push(simParams.flowActualReal);
+                chartData.datasets[2].data.push(simParams.dp);
+                chartData.datasets[3].data.push(simParams.p2);
+                if (chartData.labels.length > maxDataPoints) {
+                    chartData.labels.shift();
+                    chartData.datasets.forEach(ds => ds.data.shift());
+                }
+                trendChart.update('none');
+            }
+
+            updateUI();
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = container3D.clientWidth / container3D.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container3D.clientWidth, container3D.clientHeight);
+        });
+
+        updateUI();
+        simParams.dp = calculateDP(simParams.flowActualReal);
+        requestAnimationFrame(animate);
+
+        console.log('🚀 JDVIRTUAL: Simulador 3D com PID oculto iniciado!');
+        console.log('   Altere C para simular erro de medição – o PID corrige automaticamente.');
+        console.log('   Linha verde tracejada no gráfico = vazão real (controlada).');
+    </script>
+</body>
+</html>
